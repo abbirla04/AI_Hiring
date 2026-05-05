@@ -1,5 +1,11 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Environment variables
+
+- Copy `/.env.example` to `/.env.local` in this folder and fill in real values.
+- For the Express candidate API, see `/backend.env.example` and copy those keys into `../backend/.env` (or your process env).
+- **Do not commit real API keys or database passwords to GitHub.** This repository’s organization may use **push protection**, which **blocks** commits that contain known secret patterns. Use example files and keep secrets local or in your host’s secret store.
+
 ## Getting Started
 
 First, run the development server:
