@@ -37,10 +37,11 @@ const PIPELINE_STAGES = [
 type PipelineStage = (typeof PIPELINE_STAGES)[number];
 
 function normalizeStage(raw: string | undefined): PipelineStage {
-  if (raw && (PIPELINE_STAGES as readonly string[]).includes(raw)) {
-    return raw as PipelineStage;
-  }
-  return "Applied";
+  if (!raw) return "Applied";
+  // Backend stores stages lowercase ("interview"); UI uses Title Case.
+  const lc = raw.toLowerCase();
+  const match = PIPELINE_STAGES.find((s) => s.toLowerCase() === lc);
+  return match ?? "Applied";
 }
 
 function JobInsightCard({ label, value }: { label: string; value: number }) {

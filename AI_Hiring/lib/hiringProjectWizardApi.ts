@@ -1,4 +1,12 @@
-import { requireRecruiterId } from "@/lib/auth";
+import { requireToken } from "@/lib/auth";
+
+/**
+ * Hiring-project wizard client — talks to the Express backend.
+ * The wizard is treated as a thin layer over the v1 jobs API: a "hiring
+ * project" is just a Job record. Configure/upload steps are accepted
+ * but currently no-op on the backend until you wire them deeper.
+ */
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000";
 
 type CreationMode = "job_description" | "job_title" | "duplicate_existing";
 export type InterviewSetType =
@@ -14,35 +22,31 @@ export type HiringProjectItem = {
   createdAt?: string;
 };
 
-function recruiterHeaders() {
-  const recruiterId = requireRecruiterId();
+function authHeaders(): HeadersInit {
   return {
     "Content-Type": "application/json",
-    "x-user-id": recruiterId,
-    "x-user-role": "recruiter",
+    Authorization: `Bearer ${requireToken()}`,
   };
 }
 
 export async function listHiringProjects(): Promise<HiringProjectItem[]> {
-  const res = await fetch("/api/hiring-projects", {
-    headers: recruiterHeaders(),
+  const res = await fetch(`${API_BASE_URL}/api/v1/hiring-projects`, {
+    headers: authHeaders(),
     cache: "no-store",
   });
-  const data = (await res.json()) as { projects?: HiringProjectItem[]; error?: string };
-  if (!res.ok) throw new Error(data.error ?? "Failed to fetch hiring projects");
-  return data.projects ?? [];
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { detail?: string };
+    throw new Error(data.detail ?? "Failed to fetch hiring projects");
+  }
+  return (await res.json()) as HiringProjectItem[];
 }
 
 export async function uploadJdFile(file: File) {
-  const recruiterId = requireRecruiterId();
   const form = new FormData();
   form.append("file", file);
-  const res = await fetch("/api/hiring-projects/wizard/upload-jd", {
+  const res = await fetch(`${API_BASE_URL}/api/v1/hiring-projects/wizard/upload-jd`, {
     method: "POST",
-    headers: {
-      "x-user-id": recruiterId,
-      "x-user-role": "recruiter",
-    },
+    headers: { Authorization: `Bearer ${requireToken()}` },
     body: form,
   });
   const data = (await res.json()) as {
@@ -50,9 +54,9 @@ export async function uploadJdFile(file: File) {
     mimeType?: string;
     size?: number;
     extractedText?: string;
-    error?: string;
+    detail?: string;
   };
-  if (!res.ok) throw new Error(data.error ?? "Failed to upload JD");
+  if (!res.ok) throw new Error(data.detail ?? "Failed to upload JD");
   return data;
 }
 
@@ -76,13 +80,13 @@ export async function initializeHiringProject(
       }
     | { mode: "duplicate_existing"; sourceProjectId: string; newProjectName: string },
 ) {
-  const res = await fetch("/api/hiring-projects/wizard/initialize", {
+  const res = await fetch(`${API_BASE_URL}/api/v1/hiring-projects/wizard/initialize`, {
     method: "POST",
-    headers: recruiterHeaders(),
+    headers: authHeaders(),
     body: JSON.stringify(payload),
   });
-  const data = (await res.json()) as { projectId?: string; projectTitle?: string; error?: string };
-  if (!res.ok || !data.projectId) throw new Error(data.error ?? "Failed to create hiring project");
+  const data = (await res.json()) as { projectId?: string; projectTitle?: string; detail?: string };
+  if (!res.ok || !data.projectId) throw new Error(data.detail ?? "Failed to create hiring project");
   return data;
 }
 
@@ -93,13 +97,13 @@ export async function configureHiringProject(payload: {
   interviewSetType?: InterviewSetType;
   interviewSetSourceId?: string;
 }) {
-  const res = await fetch("/api/hiring-projects/wizard/configure", {
+  const res = await fetch(`${API_BASE_URL}/api/v1/hiring-projects/wizard/configure`, {
     method: "POST",
-    headers: recruiterHeaders(),
+    headers: authHeaders(),
     body: JSON.stringify(payload),
   });
-  const data = (await res.json()) as { configured?: boolean; error?: string };
-  if (!res.ok || !data.configured) throw new Error(data.error ?? "Failed to configure hiring project");
+  const data = (await res.json()) as { configured?: boolean; detail?: string };
+  if (!res.ok || !data.configured) throw new Error(data.detail ?? "Failed to configure hiring project");
   return data;
 }
 
